@@ -1,4 +1,4 @@
-use crate::engine::general::coordination::{Coords, Location};
+use crate::engine::general::coordination::Location;
 use crate::engine::general::entity::entity::{Entity, register_game_object};
 use crate::engine::graphics::vertex::Vertex;
 use lazy_static::lazy_static;
@@ -12,9 +12,6 @@ lazy_static! {
 
 #[derive(Debug)]
 pub struct Sprite {
-    // location --
-    pub location: Location,
-    // --
     pub width: f32,
     pub height: f32,
     pub texture_name: String,
@@ -24,29 +21,22 @@ pub struct Sprite {
 impl Sprite {
     pub fn new(x: f32, y: f32, z: f32, width: f32, height: f32, texture_name: &str) -> Self {
         let entity = Entity::new();
+        entity.set_world_position_raw(x, y, z);
         register_game_object(entity);
 
-        let local_coords = Coords { x, y, z };
-
         let sprite = Self {
-            location: Location {
-                position: local_coords,
-                local_position: None,
-                rotation: [0.0, 0.0, 0.0, 1.0],
-                scale: [1.0, 1.0, 1.0],
-            },
             width,
             height,
             texture_name: texture_name.to_string(),
             entity,
         };
 
-        let mut sprites = sprite_group.lock().unwrap();
-        let index = sprites.len();
-        sprites.push(sprite.clone());
-
         let mut registry = SPRITE_REGISTRY.lock().unwrap();
+        let mut sprites = sprite_group.lock().unwrap();
+
+        let index = sprites.len();
         registry.insert(entity, index);
+        sprites.push(sprite.clone());
 
         sprite
     }
@@ -56,16 +46,16 @@ impl Sprite {
         vertices: &mut Vec<Vertex>,
         indices: &mut Vec<u32>,
         registry: &HashMap<String, u32>,
+        loc: &Location,
     ) {
         let base_index = vertices.len() as u32;
-
         let tex_id = *registry.get(&self.texture_name).unwrap_or(&0) as f32;
 
-        let x0 = self.location.position.x - self.width / 2.0;
-        let x1 = self.location.position.x + self.width / 2.0;
-        let y0 = self.location.position.y - self.height / 2.0;
-        let y1 = self.location.position.y + self.height / 2.0;
-        let z = self.location.position.z;
+        let x0 = loc.position.x - self.width / 2.0;
+        let x1 = loc.position.x + self.width / 2.0;
+        let y0 = loc.position.y - self.height / 2.0;
+        let y1 = loc.position.y + self.height / 2.0;
+        let z = loc.position.z;
 
         vertices.push(Vertex([x0, y0, z], [0.0, 1.0], tex_id));
         vertices.push(Vertex([x1, y0, z], [1.0, 1.0], tex_id));
@@ -83,13 +73,21 @@ impl Sprite {
     }
 
     pub fn set_coords(&mut self, new_x: f32, new_y: f32) {
-        self.location.position.x = new_x;
-        self.location.position.y = new_y;
+        self.entity
+            .set_world_position_raw(new_x, new_y, self.entity.get_position().unwrap().2);
     }
 
     pub fn get_entity(&self) -> Entity {
         self.entity
     }
+}
+
+pub fn get_location(sprite: Sprite) -> String {
+    let loc = sprite.entity.get_location().unwrap();
+    format!(
+        "x: {}, y: {}, z: {}",
+        loc.position.x, loc.position.y, loc.position.z
+    )
 }
 
 pub fn get_sprite_by_entity(entity: Entity) -> Option<Sprite> {
@@ -104,7 +102,6 @@ pub fn get_sprite_by_entity(entity: Entity) -> Option<Sprite> {
 impl Clone for Sprite {
     fn clone(&self) -> Self {
         Self {
-            location: self.location.clone(),
             width: self.width,
             height: self.height,
             texture_name: self.texture_name.clone(),

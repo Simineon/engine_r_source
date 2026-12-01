@@ -31,7 +31,7 @@ pub struct Camera {
     sensitivity: f32,
     zoom: f32,
 
-    entity: Entity,
+    pub entity: Entity,
 }
 
 impl Camera {

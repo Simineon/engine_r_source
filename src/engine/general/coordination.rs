@@ -8,6 +8,23 @@ pub struct Coords {
     pub z: f32,
 }
 
+impl Coords {
+    pub fn add(&self, other: &Coords) -> Coords {
+        Coords {
+            x: self.x + other.x,
+            y: self.y + other.y,
+            z: self.z + other.z,
+        }
+    }
+    pub fn sub(&self, other: &Coords) -> Coords {
+        Coords {
+            x: self.x - other.x,
+            y: self.y - other.y,
+            z: self.z - other.z,
+        }
+    }
+}
+
 impl Default for Coords {
     fn default() -> Self {
         Self {

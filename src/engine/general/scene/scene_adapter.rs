@@ -1,4 +1,7 @@
+use crate::engine::general::entity::entity_hierarchy::EntityHierarchy;
+use crate::engine::general::inputing::input::Input;
 use crate::engine::general::scene::scene::Scene;
+use crate::engine::general::time::Time;
 use std::collections::HashMap;
 
 pub struct SceneAdapter {
@@ -22,11 +25,17 @@ impl SceneAdapter {
         }
     }
 
-    pub fn change_scene(&mut self, id: usize) {
+    pub fn change_scene(
+        &mut self,
+        id: usize,
+        input: &Input,
+        time: &mut Time,
+        hierarchy: &mut EntityHierarchy,
+    ) {
         if self.scenes.contains_key(&id) {
             self.current_scene_id = Some(id);
             if let Some(scene) = self.scenes.get_mut(&id) {
-                scene.start();
+                scene.start(input, time, hierarchy);
             }
         }
     }

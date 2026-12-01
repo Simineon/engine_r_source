@@ -1,6 +1,8 @@
 //! Renderer file
 //!
 //! This file setting shader program
+use crate::engine::general::coordination::Location;
+use crate::engine::general::entity::entity::{Entity, WORLD};
 use crate::engine::general::objects2d::sprite::{SPRITE_REGISTRY, sprite_group};
 use crate::engine::general::scene::scene::Scene;
 use crate::engine::graphics::mesh::mesh::Mesh;
@@ -11,7 +13,6 @@ use std::collections::HashMap;
 
 pub struct Renderer {
     program: ShaderProgram,
-    textures: Vec<Texture>,
 }
 
 impl Renderer {
@@ -30,10 +31,7 @@ impl Renderer {
             program.apply();
         }
 
-        Self {
-            program,
-            textures: Vec::new(),
-        }
+        Self { program }
     }
 
     pub fn draw(
@@ -54,18 +52,29 @@ impl Renderer {
             let mut dynamic_indices: Vec<u32> = Vec::new();
             let mut used_textures = std::collections::HashSet::new();
 
+            let positions: HashMap<Entity, Location> = {
+                let world = WORLD.lock().unwrap();
+                scene
+                    .entities
+                    .iter()
+                    .filter_map(|&e| world.get(&e).map(|d| (e, d.location.clone())))
+                    .collect()
+            };
+
+            let registry = SPRITE_REGISTRY.lock().unwrap();
             let all_sprites = sprite_group.lock().unwrap();
 
             for &entity in scene.entities.iter() {
-                let registry = SPRITE_REGISTRY.lock().unwrap();
                 if let Some(&sprite_index) = registry.get(&entity) {
                     if let Some(sprite) = all_sprites.get(sprite_index) {
-                        sprite.append_vertices(
-                            &mut dynamic_vertices,
-                            &mut dynamic_indices,
-                            texture_registry,
-                        );
-
+                        if let Some(loc) = positions.get(&entity) {
+                            sprite.append_vertices(
+                                &mut dynamic_vertices,
+                                &mut dynamic_indices,
+                                texture_registry,
+                                loc,
+                            );
+                        }
                         if let Some(&index) = texture_registry.get(&sprite.texture_name) {
                             used_textures.insert(index);
                         }
@@ -83,7 +92,7 @@ impl Renderer {
                 }
             }
 
-            // create matrix model ofr 2d
+            // create matrix model for 2d
             let model = nalgebra_glm::identity();
 
             mesh.draw_with_matrices(projection, view, &model);

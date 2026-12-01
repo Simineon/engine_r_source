@@ -7,12 +7,10 @@
 //! For FS!
 //! Heil Linus!
 use crate::engine::general::camera::Camera;
-use crate::engine::general::entity::entity::{get_all_entity_ids, get_all_game_objects};
+use crate::engine::general::entity::entity::Entity;
 use crate::engine::general::entity::entity_hierarchy::EntityHierarchy;
 use crate::engine::general::inputing::input::Input;
 use crate::engine::general::inputing::keys::Key;
-use crate::engine::general::objects2d::sprite::Sprite;
-use crate::engine::general::objects2d::sprite::{SPRITE_REGISTRY, sprite_group};
 use crate::engine::general::scene::scene_adapter::SceneAdapter;
 use crate::engine::general::time::Time;
 use crate::engine::general::window::Window;
@@ -24,20 +22,24 @@ use glutin::event::{Event, WindowEvent};
 use glutin::event_loop::{ControlFlow, EventLoop};
 
 pub trait Component {
-    fn start(&mut self);
-    fn update(
-        &mut self,
-        input: &Input,
-        time: &Time,
-        sprites: &mut Vec<Sprite>,
-        cameras: &mut Vec<Camera>,
-    ); // TODO: убрать все эти параметры нахуй потому что я пишу движок который должен посоперничать популярными а значит не должен быть ультра сложным
+    fn start(&mut self, ctx: &mut Context);
+    fn update(&mut self, ctx: &mut Context);
+}
+
+// Using Context, we can provide access to various parts of the engine
+pub struct Context<'a> {
+    pub input: &'a Input,
+    pub time: &'a mut Time,
+    pub entities: &'a mut Vec<Entity>,
+    pub cameras: &'a mut Vec<Camera>,
+    pub hierarchy: &'a mut EntityHierarchy,
+    // might add something else
 }
 
 pub struct GameApp {
     name: String,
-    time: Time,
-    input: Input,
+    pub time: Time,
+    pub input: Input,
     pub scene_adaptor: SceneAdapter,
     pub hierarchy: EntityHierarchy,
 }
@@ -93,27 +95,17 @@ impl GameApp {
             }
         }
 
-        let mut dynamic_vertices: Vec<Vertex> = Vec::new();
-        let mut dynamic_indices: Vec<u32> = Vec::new();
-
-        if let Some(scene) = self.scene_adaptor.get_current_scene() {
-            let all_sprites = sprite_group.lock().unwrap();
-            for &entity in scene.entities.iter() {
-                let registry = SPRITE_REGISTRY.lock().unwrap();
-                if let Some(&sprite_index) = registry.get(&entity) {
-                    if let Some(sprite) = all_sprites.get(sprite_index) {
-                        sprite.append_vertices(
-                            &mut dynamic_vertices,
-                            &mut dynamic_indices,
-                            &texture_registry,
-                        );
-                    }
-                }
+        {
+            let GameApp {
+                time,
+                input,
+                scene_adaptor,
+                hierarchy,
+                ..
+            } = &mut self;
+            if let Some(scene) = scene_adaptor.get_current_scene_mut() {
+                scene.start(input, time, hierarchy);
             }
-        }
-
-        if let Some(scene) = self.scene_adaptor.get_current_scene_mut() {
-            scene.start();
         }
 
         event_loop.run(move |event, _, control_flow| {
@@ -140,16 +132,20 @@ impl GameApp {
                 },
                 Event::MainEventsCleared => {
                     self.time.update_delta_time();
-                    //let dt = self.time.get_delta_time();
-
                     self.input.update();
-                    //println!("{}", &self.hierarchy.get_game_objects_str());
 
-                    //println!("FPS: {:.2}", 1.0 / dt);
+                    let GameApp {
+                        time,
+                        input,
+                        scene_adaptor,
+                        hierarchy,
+                        ..
+                    } = &mut self;
 
-                    if let Some(scene) = self.scene_adaptor.get_current_scene_mut() {
-                        scene.update(&self.input, &self.time);
+                    if let Some(scene) = scene_adaptor.get_current_scene_mut() {
+                        scene.update(input, time, hierarchy);
                     }
+
                     gl_context.window().request_redraw();
                 }
                 Event::RedrawRequested(_) => {

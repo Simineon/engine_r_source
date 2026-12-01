@@ -1,6 +1,6 @@
-use gl::types::{GLenum, GLint, GLsizeiptr, GLuint};
-use gl::{self, CreateShader};
-use std::ffi::{CStr, CString, NulError};
+use gl::types::{GLenum, GLint, GLuint};
+use gl::{self};
+use std::ffi::CString;
 use std::ptr;
 use std::str;
 
